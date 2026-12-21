@@ -185,26 +185,31 @@ do
 done
 
 {
-# Approve macos-codesign
 # TODO what if current user can't approve?
 gh_pending_deployments() {
     gh_api_repo "actions/runs/$run_id/pending_deployments" "$@"
 }
-while {
-    environment_id=$(gh_pending_deployments | jq .[].environment.id)
-    [ -z "$environment_id" ]
+approve_gh_deployment() {
+    environment_name=$1
+    while {
+        environment_id=$( gh_pending_deployments |
+            jq ".[].environment | select(.name == \"$name\") | .id")
+        [ -z "$environment_id" ]
+    }
+    do
+        sleep 5
+    done
+    echo '
+            {
+                "environment_ids": ['"$environment_id"'],
+                "state": "approved",
+                "comment": "Approved via ./build_tools/release.sh"
+            }
+        ' |
+        gh_pending_deployments --method POST --input=-
 }
-do
-    sleep 5
-done
-echo '
-        {
-            "environment_ids": ['"$environment_id"'],
-            "state": "approved",
-            "comment": "Approved via ./build_tools/release.sh"
-        }
-    ' |
-    gh_pending_deployments --method POST --input=-
+approve_gh_deployment linux-development
+approve_gh_deployment macos-codesign
 }
 
 actual_tag_oid=$(git ls-remote "$remote" |

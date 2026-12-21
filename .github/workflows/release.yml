@@ -140,6 +140,26 @@ jobs:
             /tmp/artifacts/fish-${{ inputs.version }}.tar.xz
             /tmp/artifacts/fish-${{ inputs.version }}-linux-*.tar.xz
 
+  packages-for-debian-and-ubuntu:
+    needs: [is-release-tag, create-draft-release]
+    runs-on: ubuntu-latest
+    environment: linux-development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, build_tools/update-dependencies.sh
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2, build_tools/update-dependencies.sh
+      - name: Update package database
+        run: sudo apt-get update
+      - name: Install deps
+        run: sudo apt install debhelper devscripts dpkg-dev
+      - name: Download tarball and create source packages
+        run: |
+          set -x
+          (
+            cd /tmp/fish-built
+            gh release download $version fish-${{ inputs.version }}.tar.xz
+          )
+          sh -x build_tools/make-and-upload-linux-packages.sh ${{ inputs.version }}
+
   packages-for-macos:
     needs: [is-release-tag, create-draft-release]
     name: Build packages for macOS
