@@ -92,23 +92,33 @@ jobs:
       - name: Build statically-linked executables
         run: |
           set -x
+          echo $CARGO_ENCODED_RUSTFLAGS
+          echo $RUSTFLAGS
+          echo $CFLAGS
+          echo $CXXFLAGS
+          RUSTFLAGS="-C target-cpu=x86-64" \
+            CFLAGS="-march=x86-64" \
+            cargo build --release --target x86_64-unknown-linux-musl --bin fish
+          arch=x86_64
+          tar -cazf fish-$(git describe)-linux-$arch.tar.xz -C target/$arch-unknown-linux-musl/release fish
           cargo build --release --target x86_64-unknown-linux-musl --bin fish
+          tar -cazf fish-$(git describe)-linux-$arch-no-rustflags.tar.xz -C target/$arch-unknown-linux-musl/release fish
+          arch=aarch64
           CFLAGS_aarch64_unknown_linux_musl="-D_FORTIFY_SOURCE=0" \
             CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
             RUSTFLAGS="-C linker=aarch64-linux-gnu-gcc -C link-arg=-lgcc" \
             cargo build --release --target aarch64-unknown-linux-musl --bin fish
-      - name: Compress
-        run: |
-          set -x
-          for arch in x86_64 aarch64; do
-            tar -cazf fish-$(git describe)-linux-$arch.tar.xz \
-              -C target/$arch-unknown-linux-musl/release fish
-          done
+          tar -cazf fish-$(git describe)-linux-$arch.tar.xz -C target/$arch-unknown-linux-musl/release fish
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1, build_tools/update-dependencies.sh
         with:
           name: Static builds for Linux
           path: fish-${{ inputs.version }}-linux-*.tar.xz
           if-no-files-found: error
+      - name: Debug via SSH on failure
+        if: failure() && github.event_name == 'workflow_dispatch'
+        uses: owenthereal/action-upterm@v2
+        with:
+          limit-access-to-actor: true
 
   create-draft-release:
     needs:
